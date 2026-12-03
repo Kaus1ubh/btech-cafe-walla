@@ -16,9 +16,10 @@
       "database_id": "883a6d72-3511-4306-ab70-9c8957c2487e"
     }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // kaustu.bh is verified in Resend, so the café's emails come from there.
+  "vars": { "EMAIL_FROM": "BTech Cafe Walla <cafe@kaustu.bh>" }
   // Secrets (set with `npx wrangler secret put`, or in .dev.vars locally):
   //   RESEND_API_KEY      - a Resend key with sending access
-  //   EMAIL_FROM          - the sender, on a domain verified in Resend, e.g. "BTech Cafe Walla <cafe@example.com>"
   //   DEV_SHOW_CODES=1    - local only: return the sign-up code in the response when no key is set
 }

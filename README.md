@@ -54,7 +54,7 @@ npx wrangler d1 create cafe            # copy the database_id into wrangler.json
 npm run db:remote
 npm run deploy
 npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put EMAIL_FROM     # e.g. BTech Cafe Walla <cafe@your-domain>
+# EMAIL_FROM is set in wrangler.jsonc (cafe@kaustu.bh, verified in Resend)
 ```
 
 Secrets take effect without a redeploy.
