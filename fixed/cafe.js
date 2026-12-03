@@ -1,47 +1,4 @@
-// One source of truth for every fact on the site.
-// Change a price or the hours here and every page updates.
-const CAFE = {
-  name: "BTech Cafe Walla",
-  location: "Near UPES campus, Bidholi, Dehradun",
-  hours: "Every day, 8 AM to 11 PM",
-  open: "08:00",
-  lastOrder: "22:45",
-  menu: [
-    {
-      section: "Chai & coffee",
-      items: [
-        { id: "cutting", name: "Cutting chai", price: 15, veg: true, contains: ["milk"] },
-        { id: "masala", name: "Masala chai", price: 25, veg: true, contains: ["milk"] },
-        { id: "black", name: "Black coffee", price: 40, veg: true, contains: [] },
-        { id: "cold", name: "Cold coffee", price: 70, veg: true, contains: ["milk"] },
-      ],
-    },
-    {
-      section: "Maggi & snacks",
-      items: [
-        { id: "maggi", name: "Plain Maggi", price: 40, veg: true, contains: ["gluten"] },
-        { id: "cheesemaggi", name: "Cheese Maggi", price: 60, veg: true, contains: ["gluten", "milk"] },
-        { id: "momos", name: "Veg momos (6)", price: 60, veg: true, contains: ["gluten", "soy"] },
-        { id: "bunmaska", name: "Bun maska", price: 30, veg: true, contains: ["gluten", "milk"] },
-      ],
-    },
-    {
-      section: "Sandwiches",
-      items: [
-        { id: "vegsand", name: "Veg grilled sandwich", price: 60, veg: true, contains: ["gluten", "milk"] },
-        { id: "paneer", name: "Paneer tikka sandwich", price: 90, veg: true, contains: ["gluten", "milk"] },
-        { id: "egg", name: "Egg bhurji sandwich", price: 70, veg: false, contains: ["gluten", "egg", "milk"] },
-      ],
-    },
-    {
-      section: "Something sweet",
-      items: [
-        { id: "brownie", name: "Walnut brownie", price: 60, veg: false, contains: ["gluten", "milk", "egg", "tree nuts"] },
-        { id: "hotchoc", name: "Hot chocolate", price: 80, veg: true, contains: ["milk"] },
-      ],
-    },
-  ],
-};
+// Page helpers shared by every page. The café's facts live in cafe-data.js.
 
 const rupees = (n) => "₹" + n.toLocaleString("en-IN");
 
@@ -51,11 +8,52 @@ document.querySelectorAll("[data-cafe]").forEach((el) => {
 });
 
 // Mark the current page in the nav for screen readers and styling.
-const here = location.pathname.split("/").pop() || "index.html";
+// Cloudflare serves /order.html as /order, so compare names without ".html".
+const pageName = (path) => (path.split("/").pop() || "index").replace(/\.html$/, "");
+const here = pageName(location.pathname);
 document.querySelectorAll(".nav a").forEach((a) => {
-  if (a.getAttribute("href") === here) a.setAttribute("aria-current", "page");
+  if (pageName(a.getAttribute("href")) === here) a.setAttribute("aria-current", "page");
 });
 
 document.querySelectorAll("[data-year]").forEach((el) => {
   el.textContent = new Date().getFullYear();
+});
+
+const clock12 = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM");
+};
+
+// Talk to the café's server. GET when there is no body, POST JSON otherwise.
+// Throws an Error whose message is ready to show on the page.
+async function api(path, body) {
+  let res;
+  try {
+    res = await fetch(path, body === undefined ? {} : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Couldn't reach the café. Check your connection and try again.");
+  }
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) {
+    const err = new Error(data.error || "Ordering only works on the live site, not this copy.");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// Who is logged in, or null. Pages await this before showing account-only parts.
+const account = api("/api/me").then((d) => d.user).catch(() => null);
+
+account.then((user) => {
+  if (!user) return;
+  document.querySelectorAll("[data-account]").forEach((a) => {
+    a.textContent = user.name.split(" ")[0];
+    a.title = "Your account";
+  });
 });

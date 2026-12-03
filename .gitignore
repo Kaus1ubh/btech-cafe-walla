@@ -2,3 +2,6 @@
 *.docx~
 ~$*
 report/report_word.html
+node_modules/
+.wrangler/
+.dev.vars

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your account · BTech Cafe Walla</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M6 12h18v9a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8z" fill="#a8470f"/><path d="M24 15h2.5a3.5 3.5 0 0 1 0 7H24" fill="none" stroke="#a8470f" stroke-width="2.5"/><path d="M11 4c-1.5 2 1.5 3 0 5M16 3c-1.5 2 1.5 3 0 5" fill="none" stroke="#6b5a4c" stroke-width="2" stroke-linecap="round"/></svg>
+        BTech Cafe Walla
+      </a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="menu.html">Menu</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="order.html">Order</a></li>
+          <li><a href="login.html" data-account>Log in</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <div class="auth">
+      <!-- Logged out: log in or create an account -->
+      <section id="signed-out" class="panel" hidden>
+        <div class="tabs" role="tablist" aria-label="Account">
+          <button role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Log in</button>
+          <button role="tab" id="tab-signup" aria-selected="false" aria-controls="signup-form">Create account</button>
+        </div>
+
+        <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+          <h1>Welcome back</h1>
+          <div class="field">
+            <label for="login-phone">Mobile number</label>
+            <input id="login-phone" type="tel" inputmode="numeric" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" autocomplete="current-password" required>
+          </div>
+          <p class="error" role="alert" id="login-error"></p>
+          <button class="button wide" type="submit">Log in</button>
+        </form>
+
+        <form id="signup-form" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+          <h1>Create your account</h1>
+          <p class="lead">We text a code to your number to check it's yours. Order updates go to the same number.</p>
+          <div class="field">
+            <label for="signup-name">Name</label>
+            <input id="signup-name" autocomplete="name" maxlength="40" required>
+          </div>
+          <div class="field">
+            <label for="signup-phone">Mobile number</label>
+            <span class="hint" id="signup-phone-hint">10 digits</span>
+            <input id="signup-phone" type="tel" inputmode="numeric" autocomplete="tel-national" required aria-describedby="signup-phone-hint">
+          </div>
+          <div class="field">
+            <label for="signup-password">Password</label>
+            <span class="hint" id="signup-password-hint">At least 8 characters</span>
+            <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint">
+          </div>
+          <p class="error" role="alert" id="signup-error"></p>
+          <button class="button wide" type="submit">Text me a code</button>
+        </form>
+
+        <form id="code-form" novalidate hidden>
+          <h1>Enter the code</h1>
+          <p class="lead" id="code-sent"></p>
+          <div class="field">
+            <label for="code">6-digit code</label>
+            <input id="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+          </div>
+          <p class="dev-code" id="dev-code" hidden></p>
+          <p class="error" role="alert" id="code-error"></p>
+          <button class="button wide" type="submit">Create account</button>
+          <button class="link" type="button" id="code-back">Use a different number</button>
+        </form>
+      </section>
+
+      <!-- Logged in: who you are and your recent orders -->
+      <section id="signed-in" hidden>
+        <div class="panel">
+          <p class="eyebrow">Logged in</p>
+          <h1 id="who"></h1>
+          <p class="lead" id="who-phone"></p>
+          <div class="actions">
+            <a class="button" href="order.html">Order something</a>
+            <button class="button ghost" type="button" id="logout">Log out</button>
+          </div>
+        </div>
+        <h2 class="orders-title">Your recent orders</h2>
+        <ul class="order-list" id="orders"></ul>
+        <p class="empty" id="no-orders" hidden>No orders yet.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p><strong>BTech Cafe Walla</strong> · <span data-cafe="location"></span> · <span data-cafe="hours"></span></p>
+      <p>A fictional café made for a UPES AI course project, <span data-year></span>.</p>
+    </div>
+  </footer>
+
+  <script src="cafe-data.js"></script>
+  <script src="cafe.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const next = new URLSearchParams(location.search).get("next");
+    // Only send people on to pages of this site after logging in.
+    const goNext = () => {
+      if (next && /^[a-z]+\.html$/.test(next)) location.href = next;
+      else showSignedIn();
+    };
+    let pendingPhone = "";
+
+    function showTab(which) {
+      const login = which === "login";
+      $("tab-login").setAttribute("aria-selected", login);
+      $("tab-signup").setAttribute("aria-selected", !login);
+      $("login-form").hidden = !login;
+      $("signup-form").hidden = login;
+      $("code-form").hidden = true;
+      document.querySelector(".tabs").hidden = false;
+    }
+    $("tab-login").addEventListener("click", () => showTab("login"));
+    $("tab-signup").addEventListener("click", () => showTab("signup"));
+
+    // Disable a form's button while a request runs, so a double tap can't send twice.
+    async function busy(form, work) {
+      const button = form.querySelector("button[type=submit]");
+      const label = button.textContent;
+      button.disabled = true;
+      button.textContent = "Please wait...";
+      try { await work(); } finally {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    }
+
+    $("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy(e.target, async () => {
+        $("login-error").textContent = "";
+        try {
+          await api("/api/login", { phone: $("login-phone").value, password: $("login-password").value });
+          goNext();
+        } catch (err) {
+          $("login-error").textContent = err.message;
+        }
+      });
+    });
+
+    $("signup-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy(e.target, async () => {
+        $("signup-error").textContent = "";
+        const phone = $("signup-phone").value;
+        try {
+          const res = await api("/api/signup/start", {
+            name: $("signup-name").value,
+            phone,
+            password: $("signup-password").value,
+          });
+          pendingPhone = phone;
+          const digits = phone.replace(/\D/g, "").slice(-10);
+          $("code-sent").textContent = "We texted a code to " + digits.slice(0, 5) + " " + digits.slice(5) + ".";
+          $("dev-code").hidden = !res.devCode;
+          $("dev-code").textContent = res.devCode ? "Test mode, no text sent. Code: " + res.devCode : "";
+          $("signup-form").hidden = true;
+          document.querySelector(".tabs").hidden = true;
+          $("code-form").hidden = false;
+          $("code").focus();
+        } catch (err) {
+          $("signup-error").textContent = err.message;
+        }
+      });
+    });
+
+    $("code-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      busy(e.target, async () => {
+        $("code-error").textContent = "";
+        try {
+          await api("/api/signup/verify", { phone: pendingPhone, code: $("code").value.trim() });
+          goNext();
+        } catch (err) {
+          $("code-error").textContent = err.message;
+        }
+      });
+    });
+
+    $("code-back").addEventListener("click", () => {
+      $("code").value = "";
+      $("code-error").textContent = "";
+      showTab("signup");
+    });
+
+    $("logout").addEventListener("click", async () => {
+      await api("/api/logout", {}).catch(() => {});
+      location.href = "login.html";
+    });
+
+    async function showSignedIn() {
+      const user = await api("/api/me").then((d) => d.user).catch(() => null);
+      if (!user) return;
+      $("signed-out").hidden = true;
+      $("signed-in").hidden = false;
+      $("who").textContent = user.name;
+      $("who-phone").textContent = "+91 " + user.phone.slice(0, 5) + " " + user.phone.slice(5);
+      document.querySelectorAll("[data-account]").forEach((a) => { a.textContent = user.name.split(" ")[0]; });
+
+      const { orders } = await api("/api/orders").catch(() => ({ orders: [] }));
+      $("no-orders").hidden = orders.length > 0;
+      const list = $("orders");
+      list.replaceChildren();
+      for (const o of orders) {
+        const li = document.createElement("li");
+        li.className = "panel order-row";
+        const head = document.createElement("div");
+        head.className = "order-head";
+        const id = document.createElement("strong");
+        id.textContent = "#" + o.id;
+        const total = document.createElement("span");
+        total.textContent = rupees(o.total);
+        head.append(id, total);
+        const what = document.createElement("p");
+        what.textContent = o.lines.map((l) => l.qty + " × " + l.name).join(", ");
+        const where = document.createElement("p");
+        where.className = "muted";
+        const room = CAFE.classrooms.find((r) => r.id === o.classroom);
+        const day = new Date(o.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        where.textContent = day + " · " + (o.mode === "classroom" && room
+          ? room.block + " room " + room.room + ", seat " + o.seat + " at " + clock12(o.time)
+          : "Pickup at " + clock12(o.time));
+        li.append(head, what, where);
+        list.append(li);
+      }
+    }
+
+    account.then((user) => {
+      if (user) {
+        if (next) goNext(); else showSignedIn();
+      } else {
+        $("signed-out").hidden = false;
+        if (location.hash === "#signup") showTab("signup");
+      }
+    });
+  </script>
+</body>
+</html>

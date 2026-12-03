@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Order for pickup · BTech Cafe Walla</title>
+  <title>Order · BTech Cafe Walla</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,6 +21,7 @@
           <li><a href="menu.html">Menu</a></li>
           <li><a href="about.html">About</a></li>
           <li><a href="order.html">Order</a></li>
+          <li><a href="login.html" data-account>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -28,9 +29,13 @@
 
   <main id="main" class="wrap">
     <div class="hero">
-      <h1>Order for pickup</h1>
-      <p>Pick what you want and when you'll come. Pay at the counter.</p>
+      <h1>Order</h1>
+      <p>Pick it up at the counter, or we'll bring it to your seat in class. Pay when you get it.</p>
     </div>
+
+    <p class="note" id="login-note" hidden>
+      <a href="login.html?next=order.html">Log in</a> or <a href="login.html?next=order.html#signup">create an account</a> to place an order. We text your order details to the number on your account.
+    </p>
 
     <div class="order">
       <form id="form" class="panel" novalidate>
@@ -41,21 +46,43 @@
         </fieldset>
 
         <fieldset>
-          <legend>Your details</legend>
-          <div class="field">
-            <label for="name">Name</label>
-            <input id="name" name="name" autocomplete="name" required maxlength="40">
-            <p class="error" id="name-error"></p>
+          <legend>How do you want it?</legend>
+          <div class="modes">
+            <label class="mode">
+              <input type="radio" name="mode" value="classroom" checked>
+              <span><strong>Bring it to my class</strong><small>To your seat, in the room you pick</small></span>
+            </label>
+            <label class="mode">
+              <input type="radio" name="mode" value="pickup">
+              <span><strong>I'll pick it up</strong><small>At the counter</small></span>
+            </label>
           </div>
+        </fieldset>
+
+        <fieldset id="room-set">
+          <legend>Where are you sitting?</legend>
           <div class="field">
-            <label for="phone">Mobile number</label>
-            <span class="hint" id="phone-hint">10 digits, so we can call if something runs out</span>
-            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" required aria-describedby="phone-hint">
-            <p class="error" id="phone-error"></p>
+            <label for="classroom">Classroom</label>
+            <select id="classroom" required>
+              <option value="">Choose a classroom</option>
+            </select>
+            <p class="error" id="classroom-error"></p>
           </div>
+          <div id="seat-block" hidden>
+            <p class="seat-label" id="seat-title">Tap your seat</p>
+            <div class="seat-scroll">
+              <div class="seatmap" id="seatmap" role="radiogroup" aria-labelledby="seat-title"></div>
+            </div>
+            <p class="seat-picked" id="seat-picked" aria-live="polite"></p>
+            <p class="error" id="seat-error"></p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend id="time-legend">When?</legend>
           <div class="field">
-            <label for="time">Pickup time</label>
-            <span class="hint" id="time-hint">Between 8:00 AM and 10:45 PM</span>
+            <label for="time" id="time-label">Deliver at</label>
+            <span class="hint" id="time-hint">Between 8:00 AM and 10:45 PM, at least 10 minutes from now</span>
             <input id="time" name="time" type="time" required min="08:00" max="22:45" aria-describedby="time-hint">
             <p class="error" id="time-error"></p>
           </div>
@@ -71,16 +98,22 @@
           <h2 id="sum-title">Your order</h2>
           <ul id="lines"></ul>
           <p class="empty" id="empty">Nothing picked yet.</p>
+          <p class="dest" id="dest"></p>
           <div class="total"><span>Total</span><span id="total" aria-live="polite">₹0</span></div>
-          <button class="button" type="submit" form="form">Place order</button>
+          <p class="who" id="who" hidden></p>
+          <button class="button wide" type="submit" form="form" id="place">Place order</button>
+          <p class="error" id="submit-error" role="alert"></p>
         </div>
         <div id="done" hidden>
-          <h2 tabindex="-1">Order noted</h2>
-          <p>Your token number</p>
+          <h2 tabindex="-1">Order placed</h2>
+          <p>Your order number</p>
           <p class="token" id="token"></p>
           <p id="done-text"></p>
-          <p>Show this screen at the counter and pay there. This site doesn't send orders to the kitchen yet.</p>
-          <button class="button ghost" type="button" id="again">Start a new order</button>
+          <p id="done-sms" class="muted"></p>
+          <div class="actions">
+            <button class="button ghost" type="button" id="again">Start a new order</button>
+            <a class="button ghost" href="login.html">Your orders</a>
+          </div>
         </div>
       </aside>
     </div>
@@ -93,11 +126,15 @@
     </div>
   </footer>
 
+  <script src="cafe-data.js"></script>
   <script src="cafe.js"></script>
   <script>
+    const $ = (id) => document.getElementById(id);
     const items = CAFE.menu.flatMap((g) => g.items);
-    const picks = document.getElementById("picks");
+    const picks = $("picks");
     const MAX_QTY = 10;
+    const MIN_LEAD_MIN = 10;
+    const SAVED = "cafe-order-draft";
 
     // One quantity box per menu item, built from the same data as the menu page.
     for (const item of items) {
@@ -119,6 +156,66 @@
       picks.append(row);
     }
 
+    // Classrooms, grouped by block.
+    const blocks = new Map();
+    for (const room of CAFE.classrooms) {
+      if (!blocks.has(room.block)) {
+        const group = document.createElement("optgroup");
+        group.label = room.block;
+        blocks.set(room.block, group);
+        $("classroom").append(group);
+      }
+      blocks.get(room.block).append(new Option(room.block + ", room " + room.room, room.id));
+    }
+
+    const mode = () => document.querySelector("input[name=mode]:checked").value;
+    const room = () => CAFE.classrooms.find((r) => r.id === $("classroom").value) || null;
+    const seat = () => (document.querySelector("input[name=seat]:checked") || {}).value || "";
+
+    // Draw the room as rows of desks, front row (A) nearest the board.
+    function drawSeats() {
+      const r = room();
+      const map = $("seatmap");
+      map.replaceChildren();
+      $("seat-block").hidden = !r;
+      $("seat-picked").textContent = "";
+      if (!r) return;
+      map.style.setProperty("--cols", r.seats);
+      const board = document.createElement("div");
+      board.className = "board";
+      board.textContent = "Board";
+      map.append(board);
+      for (let row = 0; row < r.rows; row++) {
+        const letter = String.fromCharCode(65 + row);
+        const tag = document.createElement("span");
+        tag.className = "row-tag";
+        tag.textContent = letter;
+        tag.setAttribute("aria-hidden", "true");
+        map.append(tag);
+        for (let n = 1; n <= r.seats; n++) {
+          const label = document.createElement("label");
+          label.className = "seat";
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = "seat";
+          input.value = letter + n;
+          input.setAttribute("aria-label", "Row " + letter + ", seat " + n);
+          const box = document.createElement("span");
+          box.textContent = n;
+          box.setAttribute("aria-hidden", "true");
+          label.append(input, box);
+          map.append(label);
+        }
+      }
+    }
+
+    function showMode() {
+      const toClass = mode() === "classroom";
+      $("room-set").hidden = !toClass;
+      $("time-label").textContent = toClass ? "Deliver at" : "Pickup time";
+      render();
+    }
+
     // Read a quantity as a whole number between 0 and MAX_QTY.
     function qty(input) {
       const n = Number.parseInt(input.value, 10);
@@ -128,13 +225,13 @@
 
     function cart() {
       return items
-        .map((item) => ({ item, n: qty(document.getElementById("q-" + item.id)) }))
+        .map((item) => ({ item, n: qty($("q-" + item.id)) }))
         .filter((line) => line.n > 0);
     }
 
     function render() {
       const lines = cart();
-      const ul = document.getElementById("lines");
+      const ul = $("lines");
       ul.replaceChildren();
       let total = 0; // whole rupees, so there are no decimal rounding errors
       for (const { item, n } of lines) {
@@ -147,9 +244,53 @@
         li.append(left, right);
         ul.append(li);
       }
-      document.getElementById("empty").hidden = lines.length > 0;
-      document.getElementById("total").textContent = rupees(total);
+      $("empty").hidden = lines.length > 0;
+      $("total").textContent = rupees(total);
+
+      const r = room();
+      const s = seat();
+      const t = $("time").value;
+      let dest = "";
+      if (mode() === "classroom") {
+        dest = r ? r.block + ", room " + r.room + (s ? ", seat " + s : "") : "";
+      } else {
+        dest = "Pickup at the counter";
+      }
+      if (dest && t) dest += " at " + clock12(t);
+      $("dest").textContent = dest;
+      $("seat-picked").textContent = s ? "Seat " + s + " selected" : "";
+      saveDraft();
       return total;
+    }
+
+    // Keep the half-filled order if someone goes off to log in and comes back.
+    function saveDraft() {
+      const draft = {
+        items: Object.fromEntries(items.map((i) => [i.id, qty($("q-" + i.id))]).filter(([, n]) => n > 0)),
+        mode: mode(), classroom: $("classroom").value, seat: seat(),
+        time: $("time").value, notes: $("notes").value,
+      };
+      sessionStorage.setItem(SAVED, JSON.stringify(draft));
+    }
+
+    function loadDraft() {
+      let d;
+      try { d = JSON.parse(sessionStorage.getItem(SAVED) || "null"); } catch {}
+      if (!d) return;
+      for (const [id, n] of Object.entries(d.items || {})) {
+        const input = $("q-" + id);
+        if (input) input.value = n;
+      }
+      const m = document.querySelector(`input[name=mode][value="${d.mode}"]`);
+      if (m) m.checked = true;
+      if (CAFE.classrooms.some((r) => r.id === d.classroom)) {
+        $("classroom").value = d.classroom;
+        drawSeats();
+        const s = document.querySelector(`input[name=seat][value="${d.seat}"]`);
+        if (s) s.checked = true;
+      }
+      $("time").value = d.time || "";
+      $("notes").value = d.notes || "";
     }
 
     picks.addEventListener("input", (e) => {
@@ -157,61 +298,127 @@
       if (e.target.value !== "" && String(qty(e.target)) !== e.target.value) {
         e.target.value = qty(e.target);
       }
-      document.getElementById("items-error").textContent = "";
+      $("items-error").textContent = "";
       render();
     });
+    document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", showMode));
+    $("classroom").addEventListener("change", () => {
+      setError("classroom", "");
+      drawSeats();
+      render();
+    });
+    $("seatmap").addEventListener("change", () => {
+      $("seat-error").textContent = "";
+      render();
+    });
+    $("time").addEventListener("input", render);
+    $("notes").addEventListener("input", saveDraft);
 
     function setError(id, message) {
-      const input = document.getElementById(id);
-      document.getElementById(id + "-error").textContent = message;
+      const input = $(id);
+      $(id + "-error").textContent = message;
       if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
       return !message;
     }
 
-    document.getElementById("form").addEventListener("submit", (e) => {
+    function nowMinutesIST() {
+      const d = new Date(Date.now() + 330 * 60000);
+      return d.getUTCHours() * 60 + d.getUTCMinutes();
+    }
+
+    function timeError(t) {
+      if (!t) return mode() === "classroom" ? "Choose when to bring it." : "Choose a pickup time.";
+      if (t < CAFE.open || t > CAFE.lastOrder) return "We take orders for 8:00 AM to 10:45 PM.";
+      const [h, m] = t.split(":").map(Number);
+      if (h * 60 + m < nowMinutesIST() + MIN_LEAD_MIN) return "Choose a time at least 10 minutes from now.";
+      return "";
+    }
+
+    let user = null;
+
+    $("form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const name = document.getElementById("name").value.trim();
-      const phone = document.getElementById("phone").value.replace(/[\s-]/g, "").replace(/^(\+91|0)/, "");
-      const time = document.getElementById("time").value;
-
-      const hasItems = cart().length > 0;
-      document.getElementById("items-error").textContent = hasItems ? "" : "Pick at least one item.";
-      const ok = [
-        hasItems,
-        setError("name", name ? "" : "Enter your name."),
-        setError("phone", /^[6-9]\d{9}$/.test(phone) ? "" : "Enter a 10-digit Indian mobile number."),
-        setError("time", !time ? "Choose a pickup time."
-          : time < CAFE.open || time > CAFE.lastOrder ? "We take pickups between 8:00 AM and 10:45 PM." : ""),
-      ].every(Boolean);
-
-      if (!ok) {
-        const firstBad = document.querySelector('[aria-invalid="true"]') || picks.querySelector("input");
-        firstBad.focus();
+      $("submit-error").textContent = "";
+      if (!user) {
+        location.href = "login.html?next=order.html";
         return;
       }
 
-      const total = render();
-      document.getElementById("token").textContent = "#" + String(Math.floor(100 + Math.random() * 900));
-      const [h, m] = time.split(":").map(Number);
-      const clock = ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM");
-      document.getElementById("done-text").textContent =
-        name + ", pick it up at " + clock + ". Total " + rupees(total) + ".";
-      document.getElementById("cart").hidden = true;
-      const done = document.getElementById("done");
-      done.hidden = false;
-      done.scrollIntoView({ behavior: "smooth", block: "start" });
-      done.querySelector("h2").focus({ preventScroll: true });
+      const hasItems = cart().length > 0;
+      $("items-error").textContent = hasItems ? "" : "Pick at least one item.";
+      const toClass = mode() === "classroom";
+      const ok = [
+        hasItems,
+        !toClass || setError("classroom", room() ? "" : "Choose your classroom."),
+        !toClass || !room() || (($("seat-error").textContent = seat() ? "" : "Tap your seat on the map."), !!seat()),
+        setError("time", timeError($("time").value)),
+      ].every(Boolean);
+
+      if (!ok) {
+        const firstBad = !hasItems ? picks.querySelector("input")
+          : document.querySelector('[aria-invalid="true"]')
+          || (toClass && !seat() ? $("seatmap").querySelector("input") : null);
+        if (firstBad) firstBad.focus();
+        return;
+      }
+
+      const button = $("place");
+      button.disabled = true;
+      button.textContent = "Placing order...";
+      try {
+        const res = await api("/api/orders", {
+          items: Object.fromEntries(cart().map(({ item, n }) => [item.id, n])),
+          mode: mode(),
+          classroom: toClass ? $("classroom").value : null,
+          seat: toClass ? seat() : null,
+          time: $("time").value,
+          notes: $("notes").value,
+        });
+        const o = res.order;
+        const r = CAFE.classrooms.find((c) => c.id === o.classroom);
+        $("token").textContent = "#" + o.id;
+        $("done-text").textContent = o.mode === "classroom"
+          ? "We'll bring it to " + r.block + " room " + r.room + ", seat " + o.seat + ", at " + clock12(o.time) + ". Pay " + rupees(o.total) + " when it arrives."
+          : "Pick it up at " + clock12(o.time) + " and pay " + rupees(o.total) + " at the counter.";
+        $("done-sms").textContent = "We've texted the details to " + res.smsTo + ".";
+        sessionStorage.removeItem(SAVED);
+        $("cart").hidden = true;
+        const done = $("done");
+        done.hidden = false;
+        done.scrollIntoView({ behavior: "smooth", block: "start" });
+        done.querySelector("h2").focus({ preventScroll: true });
+      } catch (err) {
+        if (err.status === 401) location.href = "login.html?next=order.html";
+        else $("submit-error").textContent = err.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Place order";
+      }
     });
 
-    document.getElementById("again").addEventListener("click", () => {
-      document.getElementById("form").reset();
-      ["name", "phone", "time"].forEach((id) => setError(id, ""));
-      render();
-      document.getElementById("done").hidden = true;
-      document.getElementById("cart").hidden = false;
+    $("again").addEventListener("click", () => {
+      $("form").reset();
+      ["classroom", "time"].forEach((id) => setError(id, ""));
+      $("seat-error").textContent = "";
+      drawSeats();
+      showMode();
+      $("done").hidden = true;
+      $("cart").hidden = false;
     });
 
-    render();
+    loadDraft();
+    showMode();
+
+    account.then((u) => {
+      user = u;
+      $("login-note").hidden = !!u;
+      if (u) {
+        $("who").hidden = false;
+        $("who").textContent = "Ordering as " + u.name + " · " + u.phone.slice(0, 5) + " " + u.phone.slice(5);
+      } else {
+        $("place").textContent = "Log in to order";
+      }
+    });
   </script>
 </body>
 </html>
