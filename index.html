@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="fixed/style.css">
   <style>
     .versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 64px; }
-    .versions a { display: block; text-decoration: none; color: var(--ink); }
-    .versions .card:hover { border-color: var(--accent); }
-    .versions .tagline { font-weight: 600; color: var(--accent); margin-top: 12px; }
+    .versions a { display: block; text-decoration: none; color: var(--fg); padding: 24px; border-radius: 16px; background: var(--surface); transition: background-color 0.15s; }
+    .versions a:hover { background: var(--hover); }
+    .versions .tagline { font-weight: 700; color: var(--accent-ink); margin-top: 12px; }
   </style>
   <script>
     // GitHub Pages can't run the server for log-in and orders, so send visitors to the live copy.
