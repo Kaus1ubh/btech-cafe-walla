@@ -1,5 +1,11 @@
 // Page helpers shared by every page. The café's facts live in cafe-data.js.
 
+// GitHub Pages can't run the server for log-in and orders, so send visitors to the live copy.
+if (location.hostname.endsWith("github.io")) {
+  location.replace("https://btech-cafe-walla.singh-imkaustubh.workers.dev" +
+    location.pathname.replace(/^\/btech-cafe-walla/, "") + location.search + location.hash);
+}
+
 const rupees = (n) => "₹" + n.toLocaleString("en-IN");
 
 // Fill every [data-cafe="..."] element with the matching fact.

@@ -11,6 +11,13 @@
     .versions .card:hover { border-color: var(--accent); }
     .versions .tagline { font-weight: 600; color: var(--accent); margin-top: 12px; }
   </style>
+  <script>
+    // GitHub Pages can't run the server for log-in and orders, so send visitors to the live copy.
+    if (location.hostname.endsWith("github.io")) {
+      location.replace("https://btech-cafe-walla.singh-imkaustubh.workers.dev" +
+        location.pathname.replace(/^\/btech-cafe-walla/, "") + location.search + location.hash);
+    }
+  </script>
 </head>
 <body>
   <main class="wrap">
