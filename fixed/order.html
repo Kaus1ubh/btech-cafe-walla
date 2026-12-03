@@ -61,12 +61,21 @@
 
         <fieldset id="room-set">
           <legend>Where are you sitting?</legend>
-          <div class="field">
-            <label for="classroom">Classroom</label>
-            <select id="classroom" required>
-              <option value="">Choose a classroom</option>
-            </select>
-            <p class="error" id="classroom-error"></p>
+          <div class="pair">
+            <div class="field">
+              <label for="block">Block</label>
+              <select id="block" required>
+                <option value="">Choose a block</option>
+              </select>
+              <p class="error" id="block-error"></p>
+            </div>
+            <div class="field">
+              <label for="classroom">Room</label>
+              <select id="classroom" required disabled>
+                <option value="">Choose a block first</option>
+              </select>
+              <p class="error" id="classroom-error"></p>
+            </div>
           </div>
           <div id="seat-block" hidden>
             <p class="seat-label" id="seat-title">Tap your seat</p>
@@ -136,36 +145,82 @@
     const MIN_LEAD_MIN = 10;
     const SAVED = "cafe-order-draft";
 
-    // One quantity box per menu item, built from the same data as the menu page.
+    // One row per menu item, built from the same data as the menu page.
+    // The count lives in a hidden input, so qty(), cart() and the draft read it as before.
+    const button = (cls, act, text, label) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      b.dataset.act = act;
+      b.textContent = text;
+      if (label) b.setAttribute("aria-label", label);
+      return b;
+    };
     for (const item of items) {
       const row = document.createElement("div");
       row.className = "pick";
-      const label = document.createElement("label");
-      label.htmlFor = "q-" + item.id;
-      label.innerHTML = item.name + " <small>" + rupees(item.price) + "</small>";
+      row.dataset.id = item.id;
+      const name = document.createElement("p");
+      name.className = "pick-name";
+      name.textContent = item.name;
+      const price = document.createElement("small");
+      price.textContent = rupees(item.price);
+      name.append(price);
       const input = document.createElement("input");
-      input.type = "number";
+      input.type = "hidden";
       input.id = "q-" + item.id;
-      input.min = 0;
-      input.max = MAX_QTY;
-      input.step = 1;
       input.value = 0;
-      input.inputMode = "numeric";
-      input.dataset.id = item.id;
-      row.append(label, input);
+      const add = button("add", "inc", "Add", "Add " + item.name);
+      const stepper = document.createElement("div");
+      stepper.className = "stepper";
+      stepper.hidden = true;
+      const count = document.createElement("span");
+      count.className = "count";
+      count.setAttribute("aria-live", "polite");
+      count.textContent = "0";
+      stepper.append(
+        button("dec", "dec", "−", "One less " + item.name),
+        count,
+        button("inc", "inc", "+", "One more " + item.name),
+      );
+      row.append(name, input, add, stepper);
       picks.append(row);
     }
 
-    // Classrooms, grouped by block.
-    const blocks = new Map();
-    for (const room of CAFE.classrooms) {
-      if (!blocks.has(room.block)) {
-        const group = document.createElement("optgroup");
-        group.label = room.block;
-        blocks.set(room.block, group);
-        $("classroom").append(group);
+    function setQty(id, n) {
+      n = Math.max(0, Math.min(MAX_QTY, Number.parseInt(n, 10) || 0));
+      const row = picks.querySelector(`.pick[data-id="${id}"]`);
+      if (!row) return 0;
+      $("q-" + id).value = n;
+      row.querySelector(".add").hidden = n > 0;
+      row.querySelector(".stepper").hidden = n === 0;
+      row.querySelector(".count").textContent = n;
+      row.querySelector(".inc").disabled = n >= MAX_QTY;
+      return n;
+    }
+
+    // Block first, then the rooms in that block grouped by floor.
+    for (const block of new Set(CAFE.classrooms.map((r) => r.block))) {
+      $("block").append(new Option(block, block));
+    }
+
+    function fillRooms() {
+      const select = $("classroom");
+      const block = $("block").value;
+      select.replaceChildren(new Option(block ? "Choose a room" : "Choose a block first", ""));
+      select.disabled = !block;
+      if (!block) return;
+      const floors = new Map();
+      for (const r of CAFE.classrooms.filter((c) => c.block === block)) {
+        const floor = "Floor " + r.room[0];
+        if (!floors.has(floor)) {
+          const group = document.createElement("optgroup");
+          group.label = floor;
+          floors.set(floor, group);
+          select.append(group);
+        }
+        floors.get(floor).append(new Option("Room " + r.room, r.id));
       }
-      blocks.get(room.block).append(new Option(room.block + ", room " + room.room, room.id));
     }
 
     const mode = () => document.querySelector("input[name=mode]:checked").value;
@@ -277,14 +332,14 @@
       let d;
       try { d = JSON.parse(sessionStorage.getItem(SAVED) || "null"); } catch {}
       if (!d) return;
-      for (const [id, n] of Object.entries(d.items || {})) {
-        const input = $("q-" + id);
-        if (input) input.value = n;
-      }
+      for (const [id, n] of Object.entries(d.items || {})) setQty(id, n);
       const m = document.querySelector(`input[name=mode][value="${d.mode}"]`);
       if (m) m.checked = true;
-      if (CAFE.classrooms.some((r) => r.id === d.classroom)) {
-        $("classroom").value = d.classroom;
+      const saved = CAFE.classrooms.find((r) => r.id === d.classroom);
+      if (saved) {
+        $("block").value = saved.block;
+        fillRooms();
+        $("classroom").value = saved.id;
         drawSeats();
         const s = document.querySelector(`input[name=seat][value="${d.seat}"]`);
         if (s) s.checked = true;
@@ -293,15 +348,27 @@
       $("notes").value = d.notes || "";
     }
 
-    picks.addEventListener("input", (e) => {
-      // Snap bad values back so the box always shows what we count.
-      if (e.target.value !== "" && String(qty(e.target)) !== e.target.value) {
-        e.target.value = qty(e.target);
-      }
+    picks.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const row = b.closest(".pick");
+      const id = row.dataset.id;
+      const before = qty($("q-" + id));
+      const after = setQty(id, before + (b.dataset.act === "inc" ? 1 : -1));
+      // The clicked button may have just been hidden, so move focus to its replacement.
+      if (before === 0 && after > 0) row.querySelector(".inc").focus();
+      else if (after === 0) row.querySelector(".add").focus();
       $("items-error").textContent = "";
       render();
     });
     document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", showMode));
+    $("block").addEventListener("change", () => {
+      setError("block", "");
+      setError("classroom", "");
+      fillRooms();
+      drawSeats();
+      render();
+    });
     $("classroom").addEventListener("change", () => {
       setError("classroom", "");
       drawSeats();
@@ -349,13 +416,14 @@
       const toClass = mode() === "classroom";
       const ok = [
         hasItems,
-        !toClass || setError("classroom", room() ? "" : "Choose your classroom."),
+        !toClass || setError("block", $("block").value ? "" : "Choose your block."),
+        !toClass || !$("block").value || setError("classroom", room() ? "" : "Choose your room."),
         !toClass || !room() || (($("seat-error").textContent = seat() ? "" : "Tap your seat on the map."), !!seat()),
         setError("time", timeError($("time").value)),
       ].every(Boolean);
 
       if (!ok) {
-        const firstBad = !hasItems ? picks.querySelector("input")
+        const firstBad = !hasItems ? picks.querySelector(".add")
           : document.querySelector('[aria-invalid="true"]')
           || (toClass && !seat() ? $("seatmap").querySelector("input") : null);
         if (firstBad) firstBad.focus();
@@ -398,7 +466,10 @@
 
     $("again").addEventListener("click", () => {
       $("form").reset();
-      ["classroom", "time"].forEach((id) => setError(id, ""));
+      // reset() leaves hidden inputs alone, so zero the counts by hand.
+      items.forEach((i) => setQty(i.id, 0));
+      fillRooms();
+      ["block", "classroom", "time"].forEach((id) => setError(id, ""));
       $("seat-error").textContent = "";
       drawSeats();
       showMode();

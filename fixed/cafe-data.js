@@ -42,15 +42,19 @@ globalThis.CAFE = {
       ],
     },
   ],
-  // Rooms we deliver to. Sample rooms: swap in the real block and room list.
+  // Rooms we deliver to: Blocks 1 to 11, floors 1 to 4, rooms 01 to 05 on each floor.
+  // Room numbers are samples; the real list can replace this.
   // Seats run front to back in rows A, B, C..., and 1, 2, 3... from the door side.
-  classrooms: [
-    { id: "b6-101", block: "Block 6", room: "101", rows: 6, seats: 8 },
-    { id: "b6-102", block: "Block 6", room: "102", rows: 6, seats: 8 },
-    { id: "b6-204", block: "Block 6", room: "204", rows: 8, seats: 10 },
-    { id: "b9-110", block: "Block 9", room: "110", rows: 6, seats: 8 },
-    { id: "b9-215", block: "Block 9", room: "215", rows: 8, seats: 10 },
-    { id: "b11-301", block: "Block 11", room: "301", rows: 10, seats: 12 },
-    { id: "b11-302", block: "Block 11", room: "302", rows: 10, seats: 12 },
-  ],
+  classrooms: [],
 };
+
+for (let block = 1; block <= 11; block++) {
+  for (let floor = 1; floor <= 4; floor++) {
+    for (let n = 1; n <= 5; n++) {
+      const room = `${floor}0${n}`;
+      // Room 01 on each floor is a lecture hall; the rest are ordinary classrooms.
+      const size = n === 1 ? { rows: 10, seats: 12 } : { rows: 8, seats: 10 };
+      globalThis.CAFE.classrooms.push({ id: `b${block}-${room}`, block: `Block ${block}`, room, ...size });
+    }
+  }
+}
