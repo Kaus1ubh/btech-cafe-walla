@@ -136,6 +136,7 @@
   </footer>
 
   <script src="cafe-data.js"></script>
+  <script src="icons.js"></script>
   <script src="cafe.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -183,6 +184,7 @@
         count,
         button("inc", "inc", "+", "One more " + item.name),
       );
+      row.insertAdjacentHTML("afterbegin", itemIcon(item.id, 36));
       row.append(name, input, add, stepper);
       picks.append(row);
     }
@@ -478,6 +480,13 @@
     });
 
     loadDraft();
+    // Links from the home page (order.html?add=masala) arrive with that item in the order.
+    // An item already in the draft keeps its count. The address is cleaned so a reload doesn't add it again.
+    const wanted = new URLSearchParams(location.search).get("add");
+    if (wanted && items.some((i) => i.id === wanted)) {
+      if (qty($("q-" + wanted)) === 0) setQty(wanted, 1);
+      history.replaceState(null, "", location.pathname);
+    }
     showMode();
 
     account.then((u) => {

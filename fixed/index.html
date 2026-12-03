@@ -49,28 +49,31 @@
       </div>
       <div class="fact">
         <h2>Cheapest thing here</h2>
-        <p>Cutting chai, ₹15</p>
+        <p><a class="fact-link" href="order.html?add=cutting">Cutting chai, ₹15</a></p>
       </div>
     </div>
 
     <section>
       <h2>What students order most</h2>
       <div class="cards">
-        <div class="card">
+        <a class="card" href="order.html?add=masala">
+          <span data-icon="masala" data-size="48"></span>
           <h3>Masala chai</h3>
           <p>Ginger, cardamom and a lot of milk.</p>
           <p class="price">₹25</p>
-        </div>
-        <div class="card">
+        </a>
+        <a class="card" href="order.html?add=cheesemaggi">
+          <span data-icon="cheesemaggi" data-size="48"></span>
           <h3>Cheese Maggi</h3>
           <p>The two-minute noodles, with cheese melted in.</p>
           <p class="price">₹60</p>
-        </div>
-        <div class="card">
+        </a>
+        <a class="card" href="order.html?add=cold">
+          <span data-icon="cold" data-size="48"></span>
           <h3>Cold coffee</h3>
           <p>Thick, sweet and cold enough for May in Dehradun.</p>
           <p class="price">₹70</p>
-        </div>
+        </a>
       </div>
     </section>
   </main>
@@ -83,6 +86,7 @@
   </footer>
 
   <script src="cafe-data.js"></script>
+  <script src="icons.js"></script>
   <script src="cafe.js"></script>
 </body>
 </html>
