@@ -39,8 +39,8 @@
         <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
           <h1>Welcome back</h1>
           <div class="field">
-            <label for="login-phone">Mobile number</label>
-            <input id="login-phone" type="tel" inputmode="numeric" autocomplete="username" required>
+            <label for="login-email">Email</label>
+            <input id="login-email" type="email" autocomplete="username" required>
           </div>
           <div class="field">
             <label for="login-password">Password</label>
@@ -52,15 +52,14 @@
 
         <form id="signup-form" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
           <h1>Create your account</h1>
-          <p class="lead">We text a code to your number to check it's yours. Order updates go to the same number.</p>
+          <p class="lead">We email you a code to check the address is yours. Order confirmations go to the same address.</p>
           <div class="field">
             <label for="signup-name">Name</label>
             <input id="signup-name" autocomplete="name" maxlength="40" required>
           </div>
           <div class="field">
-            <label for="signup-phone">Mobile number</label>
-            <span class="hint" id="signup-phone-hint">10 digits</span>
-            <input id="signup-phone" type="tel" inputmode="numeric" autocomplete="tel-national" required aria-describedby="signup-phone-hint">
+            <label for="signup-email">Email</label>
+            <input id="signup-email" type="email" autocomplete="email" required>
           </div>
           <div class="field">
             <label for="signup-password">Password</label>
@@ -68,7 +67,7 @@
             <input id="signup-password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint">
           </div>
           <p class="error" role="alert" id="signup-error"></p>
-          <button class="button wide" type="submit">Text me a code</button>
+          <button class="button wide" type="submit">Email me a code</button>
         </form>
 
         <form id="code-form" novalidate hidden>
@@ -81,7 +80,7 @@
           <p class="dev-code" id="dev-code" hidden></p>
           <p class="error" role="alert" id="code-error"></p>
           <button class="button wide" type="submit">Create account</button>
-          <button class="link" type="button" id="code-back">Use a different number</button>
+          <button class="link" type="button" id="code-back">Use a different email</button>
         </form>
       </section>
 
@@ -90,7 +89,7 @@
         <div class="panel">
           <p class="eyebrow">Logged in</p>
           <h1 id="who"></h1>
-          <p class="lead" id="who-phone"></p>
+          <p class="lead" id="who-email"></p>
           <div class="actions">
             <a class="button" href="order.html">Order something</a>
             <button class="button ghost" type="button" id="logout">Log out</button>
@@ -120,7 +119,7 @@
       if (next && /^[a-z]+\.html$/.test(next)) location.href = next;
       else showSignedIn();
     };
-    let pendingPhone = "";
+    let pendingEmail = "";
 
     function showTab(which) {
       const login = which === "login";
@@ -151,7 +150,7 @@
       busy(e.target, async () => {
         $("login-error").textContent = "";
         try {
-          await api("/api/login", { phone: $("login-phone").value, password: $("login-password").value });
+          await api("/api/login", { email: $("login-email").value, password: $("login-password").value });
           goNext();
         } catch (err) {
           $("login-error").textContent = err.message;
@@ -163,18 +162,17 @@
       e.preventDefault();
       busy(e.target, async () => {
         $("signup-error").textContent = "";
-        const phone = $("signup-phone").value;
+        const email = $("signup-email").value.trim();
         try {
           const res = await api("/api/signup/start", {
             name: $("signup-name").value,
-            phone,
+            email,
             password: $("signup-password").value,
           });
-          pendingPhone = phone;
-          const digits = phone.replace(/\D/g, "").slice(-10);
-          $("code-sent").textContent = "We texted a code to " + digits.slice(0, 5) + " " + digits.slice(5) + ".";
+          pendingEmail = email;
+          $("code-sent").textContent = "We emailed a code to " + email + ". Check spam if it isn't in your inbox in a minute.";
           $("dev-code").hidden = !res.devCode;
-          $("dev-code").textContent = res.devCode ? "Test mode, no text sent. Code: " + res.devCode : "";
+          $("dev-code").textContent = res.devCode ? "Test mode, no email sent. Code: " + res.devCode : "";
           $("signup-form").hidden = true;
           document.querySelector(".tabs").hidden = true;
           $("code-form").hidden = false;
@@ -190,7 +188,7 @@
       busy(e.target, async () => {
         $("code-error").textContent = "";
         try {
-          await api("/api/signup/verify", { phone: pendingPhone, code: $("code").value.trim() });
+          await api("/api/signup/verify", { email: pendingEmail, code: $("code").value.trim() });
           goNext();
         } catch (err) {
           $("code-error").textContent = err.message;
@@ -215,7 +213,7 @@
       $("signed-out").hidden = true;
       $("signed-in").hidden = false;
       $("who").textContent = user.name;
-      $("who-phone").textContent = "+91 " + user.phone.slice(0, 5) + " " + user.phone.slice(5);
+      $("who-email").textContent = user.email;
       document.querySelectorAll("[data-account]").forEach((a) => { a.textContent = user.name.split(" ")[0]; });
 
       const { orders } = await api("/api/orders").catch(() => ({ orders: [] }));

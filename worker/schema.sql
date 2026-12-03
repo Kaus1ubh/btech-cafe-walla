@@ -1,9 +1,9 @@
 -- Accounts, sessions, sign-up codes and orders for BTech Cafe Walla.
--- Apply with: npx wrangler d1 execute cafe --local --file worker/schema.sql
+-- Apply with: npm run db:local (or db:remote). Safe to run again: it only creates what's missing.
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  phone TEXT NOT NULL UNIQUE,          -- 10 digits, no +91
+  email TEXT NOT NULL UNIQUE,          -- lower case
   name TEXT NOT NULL,
   pass_salt TEXT NOT NULL,             -- hex
   pass_hash TEXT NOT NULL,             -- hex, PBKDF2-SHA256
@@ -18,9 +18,9 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
 
--- A sign-up waits here until the phone's owner types the code we texted.
+-- A sign-up waits here until the inbox's owner types the code we emailed.
 CREATE TABLE IF NOT EXISTS signups (
-  phone TEXT PRIMARY KEY,
+  email TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   pass_salt TEXT NOT NULL,
   pass_hash TEXT NOT NULL,
@@ -29,23 +29,23 @@ CREATE TABLE IF NOT EXISTS signups (
   expires_at INTEGER NOT NULL
 );
 
--- Every text we send or try to send, for rate limits and for checking delivery.
-CREATE TABLE IF NOT EXISTS sms_log (
+-- Every email we send or try to send, for rate limits and for checking delivery.
+CREATE TABLE IF NOT EXISTS mail_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  phone TEXT NOT NULL,
+  email TEXT NOT NULL,
   kind TEXT NOT NULL,                  -- 'code' or 'order'
-  status TEXT NOT NULL,                -- 'sent', 'logged' (no gateway set) or 'failed'
+  status TEXT NOT NULL,                -- 'sent', 'logged' (no key set) or 'failed'
   detail TEXT,
   created_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS sms_log_phone ON sms_log(phone, created_at);
+CREATE INDEX IF NOT EXISTS mail_log_email ON mail_log(email, created_at);
 
--- Failed log-ins per phone, to slow down password guessing.
+-- Failed log-ins per address, to slow down password guessing.
 CREATE TABLE IF NOT EXISTS login_failures (
-  phone TEXT NOT NULL,
+  email TEXT NOT NULL,
   at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS login_failures_phone ON login_failures(phone, at);
+CREATE INDEX IF NOT EXISTS login_failures_email ON login_failures(email, at);
 
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS orders (
   classroom TEXT,                      -- classroom id from cafe-data.js
   seat TEXT,                           -- e.g. 'C4'
   notes TEXT,
-  sms_status TEXT NOT NULL DEFAULT 'pending',
+  mail_status TEXT NOT NULL DEFAULT 'pending',
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, created_at);

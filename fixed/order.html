@@ -34,7 +34,7 @@
     </div>
 
     <p class="note" id="login-note" hidden>
-      <a href="login.html?next=order.html">Log in</a> or <a href="login.html?next=order.html#signup">create an account</a> to place an order. We text your order details to the number on your account.
+      <a href="login.html?next=order.html">Log in</a> or <a href="login.html?next=order.html#signup">create an account</a> to place an order. We email your order details to the address on your account.
     </p>
 
     <div class="order">
@@ -380,7 +380,7 @@
         $("done-text").textContent = o.mode === "classroom"
           ? "We'll bring it to " + r.block + " room " + r.room + ", seat " + o.seat + ", at " + clock12(o.time) + ". Pay " + rupees(o.total) + " when it arrives."
           : "Pick it up at " + clock12(o.time) + " and pay " + rupees(o.total) + " at the counter.";
-        $("done-sms").textContent = "We've texted the details to " + res.smsTo + ".";
+        $("done-sms").textContent = "We've emailed the details to " + res.emailTo + ".";
         sessionStorage.removeItem(SAVED);
         $("cart").hidden = true;
         const done = $("done");
@@ -414,7 +414,7 @@
       $("login-note").hidden = !!u;
       if (u) {
         $("who").hidden = false;
-        $("who").textContent = "Ordering as " + u.name + " · " + u.phone.slice(0, 5) + " " + u.phone.slice(5);
+        $("who").textContent = "Ordering as " + u.name + " · " + u.email;
       } else {
         $("place").textContent = "Log in to order";
       }
