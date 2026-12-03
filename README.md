@@ -29,8 +29,10 @@ browser can't change what someone pays.
 ### How the texts are sent
 
 Indian SMS APIs need DLT registration, which a student project can't get. The Worker can send
-through either of two services, whichever has its secrets set (Twilio wins if both are):
+through three services; the first one with its secrets set is used:
 
+- **Fast2SMS Quick SMS** (`FAST2SMS_KEY`): texts any Indian number with no DLT, about ₹7 a text.
+  The account needs one recharge of ₹100, and "Quick API Access" switched on.
 - **Twilio free trial**: quick for a demo, but it only texts numbers verified in the Twilio
   console, and every text starts with "Sent from your Twilio trial account".
 - **The café's own Android phone**, using the open-source

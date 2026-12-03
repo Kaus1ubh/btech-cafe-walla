@@ -291,12 +291,20 @@ function orderText(id, lines, total, mode, time, classroom, seat) {
 
 // ---------- texts ----------
 
-// Two ways to send, whichever has its secrets set:
+// Three ways to send; the first one with its secrets set is used:
+// - Fast2SMS (FAST2SMS_KEY), Quick SMS route: any Indian number, no DLT, about ₹7 a text.
+//   Needs one recharge of ₹100 and "Quick API Access" switched on in its dashboard.
 // - Twilio (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM). A free trial only texts numbers
 //   verified in the Twilio console, so it suits a demo to the group's own phones.
 // - SMS Gateway for Android (SMS_USER, SMS_PASS) in Cloud Server mode: the café's own
 //   phone sends each text from its SIM, to any number.
 function smsRequest(env, phone, text) {
+  if (env.FAST2SMS_KEY) {
+    const query = new URLSearchParams({ route: "q", message: text, numbers: phone, flash: "0" });
+    return new Request("https://www.fast2sms.com/dev/bulkV2?" + query, {
+      headers: { authorization: env.FAST2SMS_KEY, "cache-control": "no-cache" },
+    });
+  }
   if (env.TWILIO_SID && env.TWILIO_TOKEN && env.TWILIO_FROM) {
     return new Request(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/Messages.json`, {
       method: "POST",
@@ -325,7 +333,10 @@ async function sendSms(env, phone, kind, text) {
     try {
       const res = await fetch(request, { signal: AbortSignal.timeout(10_000) });
       const reply = await res.text();
-      status = res.ok ? "sent" : "failed";
+      // Fast2SMS can answer 200 with {"return": false} when it refuses a message.
+      let refused = false;
+      try { refused = JSON.parse(reply).return === false; } catch {}
+      status = res.ok && !refused ? "sent" : "failed";
       detail = (res.status + " " + reply).slice(0, 300);
     } catch (err) {
       status = "failed";
