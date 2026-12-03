@@ -7,7 +7,8 @@ UPES AI course project, CS-1: The Café Website. Build, launch and critique.
 - `report/`: screenshots and the script that takes them
 - `worker/`: the server for accounts and orders (Cloudflare Worker + D1)
 
-Live: https://kaus1ubh.github.io/btech-cafe-walla/ (static copy: log-in and ordering need the Worker)
+Live: https://btech-cafe-walla.singh-imkaustubh.workers.dev/ (with log-in and ordering)
+Static copy: https://kaus1ubh.github.io/btech-cafe-walla/ (log-in and ordering don't work there)
 
 ## Accounts, classroom delivery and texts
 
@@ -27,10 +28,17 @@ browser can't change what someone pays.
 
 ### How the texts are sent
 
-Indian SMS APIs need DLT registration, which a student project can't get. Instead the café's
-own Android phone sends the texts from its SIM, using the open-source
-[SMS Gateway for Android](https://sms-gate.app/) app in Cloud Server mode. The Worker posts each
-text to `api.sms-gate.app` and the phone sends it. Texts cost whatever the SIM's plan charges.
+Indian SMS APIs need DLT registration, which a student project can't get. The Worker can send
+through either of two services, whichever has its secrets set (Twilio wins if both are):
+
+- **Twilio free trial**: quick for a demo, but it only texts numbers verified in the Twilio
+  console, and every text starts with "Sent from your Twilio trial account".
+- **The café's own Android phone**, using the open-source
+  [SMS Gateway for Android](https://sms-gate.app/) app in Cloud Server mode. The Worker posts each
+  text to `api.sms-gate.app` and the phone sends it from its SIM, to any number. Texts cost
+  whatever the SIM's plan charges.
+
+Until one is set, sign-up says texts aren't switched on yet.
 
 Limits that protect that phone: 3 codes per number per hour, 30 codes per hour overall, and
 5 orders per account per hour.
@@ -52,10 +60,12 @@ With no gateway set, texts are written to the terminal instead of sent. `.dev.va
 npx wrangler login
 npx wrangler d1 create cafe            # copy the database_id into wrangler.jsonc
 npm run db:remote
-npx wrangler secret put SMS_USER       # from the app's Cloud Server screen
-npx wrangler secret put SMS_PASS
 npm run deploy
 ```
+
+Then set the secrets for one way of texting. Twilio: `TWILIO_SID`, `TWILIO_TOKEN` and
+`TWILIO_FROM` (the trial number, like `+1...`). Phone app: `SMS_USER` and `SMS_PASS`.
+Set each with `npx wrangler secret put NAME`; it takes effect without a redeploy.
 
 On the phone: install SMS Gateway from [sms-gate.app](https://sms-gate.app/), turn on
 **Cloud Server**, and copy the username and password it shows into the two secrets above.

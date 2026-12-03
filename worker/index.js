@@ -96,8 +96,12 @@ async function signupStart(request, env) {
   if (sms.status === "failed") throw new HttpError(502, "We couldn't send the code. Try again in a minute.");
 
   const out = { ok: true };
-  // Local testing without a phone gateway: show the code instead of texting it.
-  if (sms.status === "logged" && env.DEV_SHOW_CODES === "1") out.devCode = code;
+  if (sms.status === "logged") {
+    // Local testing without a phone gateway: show the code instead of texting it.
+    if (env.DEV_SHOW_CODES === "1") out.devCode = code;
+    // Online without a gateway nobody could receive the code, so say so instead of waiting.
+    else throw new HttpError(503, "Sign-up texts aren't switched on yet. Try again later.");
+  }
   return json(out);
 }
 
@@ -287,22 +291,39 @@ function orderText(id, lines, total, mode, time, classroom, seat) {
 
 // ---------- texts ----------
 
-// Sends through the SMS Gateway for Android app (sms-gate.app) in Cloud Server mode:
-// the café's own phone sends each text from its SIM.
+// Two ways to send, whichever has its secrets set:
+// - Twilio (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM). A free trial only texts numbers
+//   verified in the Twilio console, so it suits a demo to the group's own phones.
+// - SMS Gateway for Android (SMS_USER, SMS_PASS) in Cloud Server mode: the café's own
+//   phone sends each text from its SIM, to any number.
+function smsRequest(env, phone, text) {
+  if (env.TWILIO_SID && env.TWILIO_TOKEN && env.TWILIO_FROM) {
+    return new Request(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_SID}/Messages.json`, {
+      method: "POST",
+      headers: { Authorization: "Basic " + btoa(env.TWILIO_SID + ":" + env.TWILIO_TOKEN) },
+      body: new URLSearchParams({ To: "+91" + phone, From: env.TWILIO_FROM, Body: text }),
+    });
+  }
+  if (env.SMS_USER && env.SMS_PASS) {
+    return new Request(env.SMS_URL || "https://api.sms-gate.app/3rdparty/v1/message", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Basic " + btoa(env.SMS_USER + ":" + env.SMS_PASS),
+      },
+      body: JSON.stringify({ textMessage: { text }, phoneNumbers: ["+91" + phone] }),
+    });
+  }
+  return null;
+}
+
 async function sendSms(env, phone, kind, text) {
   let status = "logged";
   let detail = null;
-  if (env.SMS_USER && env.SMS_PASS) {
+  const request = smsRequest(env, phone, text);
+  if (request) {
     try {
-      const res = await fetch(env.SMS_URL || "https://api.sms-gate.app/3rdparty/v1/message", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Basic " + btoa(env.SMS_USER + ":" + env.SMS_PASS),
-        },
-        body: JSON.stringify({ textMessage: { text }, phoneNumbers: ["+91" + phone] }),
-        signal: AbortSignal.timeout(10_000),
-      });
+      const res = await fetch(request, { signal: AbortSignal.timeout(10_000) });
       const reply = await res.text();
       status = res.ok ? "sent" : "failed";
       detail = (res.status + " " + reply).slice(0, 300);

@@ -13,12 +13,12 @@
     {
       "binding": "DB",
       "database_name": "cafe",
-      // Filled in by `npx wrangler d1 create cafe` before the first deploy.
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "883a6d72-3511-4306-ab70-9c8957c2487e"
     }
   ],
   "observability": { "enabled": true }
   // Secrets (set with `npx wrangler secret put`, or in .dev.vars locally):
-  //   SMS_USER, SMS_PASS  - username and password from the SMS Gateway app's Cloud Server screen
+  //   TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM - a Twilio account (trial texts verified numbers only)
+  //   SMS_USER, SMS_PASS  - or: username and password from the SMS Gateway app's Cloud Server screen
   //   DEV_SHOW_CODES=1    - local only: return the sign-up code in the response when no gateway is set
 }
